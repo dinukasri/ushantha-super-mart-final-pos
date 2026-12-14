@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.easymartpos.fx.LoginController" styleClass="login-root">
+    <left>
+        <VBox alignment="CENTER" spacing="14" styleClass="login-brand">
+            <padding><Insets top="36" right="34" bottom="36" left="34"/></padding>
+            <Label fx:id="storeName" text="%brand.store" styleClass="brand-title" wrapText="true"/>
+            <Label fx:id="systemName" text="%brand.system" styleClass="brand-subtitle"/>
+            <Label fx:id="tagline" text="%login.brandTagline" styleClass="brand-caption"/>
+        </VBox>
+    </left>
+    <center>
+        <VBox alignment="CENTER" styleClass="login-workspace">
+            <VBox maxWidth="430" spacing="12" styleClass="login-card">
+                <padding><Insets top="32" right="38" bottom="30" left="38"/></padding>
+                <Label fx:id="title" text="%login.title" styleClass="page-title"/>
+                <Label fx:id="subtitle" text="%login.subtitle" styleClass="muted-text" wrapText="true"/>
+                <GridPane hgap="12" vgap="8">
+                    <Label fx:id="usernameLabel" text="%login.username" GridPane.rowIndex="0"/>
+                    <TextField fx:id="username" promptText="%login.username.prompt" GridPane.rowIndex="1"/>
+                    <Label fx:id="passwordLabel" text="%login.password" GridPane.rowIndex="2"/>
+                    <PasswordField fx:id="password" promptText="%login.password.prompt" onAction="#submit" GridPane.rowIndex="3"/>
+                    <Label fx:id="confirmPasswordLabel" text="%login.confirmPassword" GridPane.rowIndex="4"/>
+                    <PasswordField fx:id="confirmation" promptText="%login.confirmPassword.prompt" onAction="#submit" GridPane.rowIndex="5"/>
+                </GridPane>
+                <Label fx:id="message" wrapText="true" minHeight="24" styleClass="status-message"/>
+                <Button fx:id="submit" text="%login.signIn" onAction="#submit" maxWidth="Infinity" styleClass="primary-button"/>
+                <Label fx:id="authorized" text="%login.authorized" styleClass="footer-caption"/>
+            </VBox>
+        </VBox>
+    </center>
+</BorderPane>

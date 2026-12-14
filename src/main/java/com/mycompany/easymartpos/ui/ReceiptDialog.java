@@ -62,6 +62,7 @@ public final class ReceiptDialog {
     private static final double RECEIPT_PRINT_SCALE = RECEIPT_LAYOUT_WIDTH_POINTS / PAPER_WIDTH;
     private static final String RULE = "------------------------------------------------";
     private static final String SAVING_TITLE = "ඔබට ලැබුණු ලාභය";
+    private static final String ENGLISH_SAVING_TITLE = "Your Savings";
     private static final Pattern ITEM_VALUES = Pattern.compile("^\\s*(.*?)\\s+\\|\\s+(\\S+)\\s+\\|\\s+(.+?)\\s+\\|\\s+(.+?)\\s+\\|\\s+(.+?)\\s*$");
     /** Logical "Dialog" cannot render Sinhala on Windows, so pick the first installed family that can. */
     private static final String RECEIPT_FONT_FAMILY = resolveReceiptFontFamily();
@@ -132,11 +133,16 @@ public final class ReceiptDialog {
 
     static JPanel createPaper(ReceiptData receipt) {
         receipt.validateForPrint();
-        return createPaper(receiptText(receipt));
+        return createPaper(receiptText(receipt, false), false);
     }
 
-    private static JPanel createPaper(String receipt) {
-        ReceiptParts parts = ReceiptParts.parse(receipt);
+    static JPanel createPaperEnglish(ReceiptData receipt) {
+        receipt.validateForPrint();
+        return createPaper(receiptText(receipt, true), true);
+    }
+
+    private static JPanel createPaper(String receipt, boolean english) {
+        ReceiptParts parts = ReceiptParts.parse(receipt, english ? ENGLISH_SAVING_TITLE : SAVING_TITLE);
         JPanel paper = new JPanel();
         paper.setBackground(Color.WHITE);
         paper.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
@@ -146,7 +152,7 @@ public final class ReceiptDialog {
         paper.add(rule());
         paper.add(metadata(parts.details));
         paper.add(rule());
-        paper.add(itemHeader());
+        paper.add(itemHeader(english));
         paper.add(rule());
         paper.add(items(parts.items));
         paper.add(rule());
@@ -156,7 +162,7 @@ public final class ReceiptDialog {
         paper.add(rule());
         paper.add(summary(parts.payment, false));
         paper.add(rule());
-        paper.add(savingBox(parts.savingAmount));
+        paper.add(savingBox(parts.savingAmount, english));
         if (!parts.afterSaving.isEmpty()) {
             paper.add(Box.createVerticalStrut(8));
             paper.add(loyaltyBox(parts.afterSaving));
@@ -322,8 +328,10 @@ public final class ReceiptDialog {
         }
     }
 
-    private static JPanel itemHeader() {
-        return itemRow(new String[] {"භාණ්ඩය", "ප්‍රමාණය", "සිල්ලර මිල", "අපේ මිල", "වටිනාකම"}, true);
+    private static JPanel itemHeader(boolean english) {
+        return itemRow(english
+                ? new String[] {"Item", "Qty", "Retail", "Price", "Amount"}
+                : new String[] {"භාණ්ඩය", "ප්‍රමාණය", "සිල්ලර මිල", "අපේ මිල", "වටිනාකම"}, true);
     }
 
     private static JPanel items(List<String> itemLines) {
@@ -549,14 +557,15 @@ public final class ReceiptDialog {
         }
     }
 
-    private static JPanel savingBox(String amount) {
+    private static JPanel savingBox(String amount, boolean english) {
         FlowLayout layout = new FlowLayout(FlowLayout.CENTER, 5, 0);
         layout.setAlignOnBaseline(true);
         JPanel box = new JPanel(layout);
         box.setBackground(Color.WHITE); box.setAlignmentX(0.5f);
         box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Color.BLACK, 2), BorderFactory.createEmptyBorder(11, 10, 11, 10)));
         box.setMaximumSize(new Dimension(CONTENT_WIDTH - 4, 52));
-        JLabel title = new JLabel(SAVING_TITLE + " රුපියල්"); title.setFont(receiptFont(Font.BOLD, 16)
+        JLabel title = new JLabel(english ? ENGLISH_SAVING_TITLE + " LKR" : SAVING_TITLE + " රුපියල්");
+        title.setFont(receiptFont(Font.BOLD, 16)
                 .deriveFont(java.awt.geom.AffineTransform.getScaleInstance(.50d, 1d)));
         JLabel value = new JLabel(amount.isBlank() ? "0.00" : amount); value.setFont(receiptFont(Font.BOLD, 12));
         title.setForeground(Color.BLACK); value.setForeground(Color.BLACK);
@@ -610,8 +619,17 @@ public final class ReceiptDialog {
 
     /** Sends the same finalized 80 mm layout to the configured default printer without opening a preview. */
     public static void printSilently(ReceiptData receipt) throws PrinterException {
+        printSilently(receipt, false);
+    }
+
+    /** JavaFX checkout uses English labels while retaining the validated 80 mm thermal print layout. */
+    public static void printSilentlyEnglish(ReceiptData receipt) throws PrinterException {
+        printSilently(receipt, true);
+    }
+
+    private static void printSilently(ReceiptData receipt, boolean english) throws PrinterException {
         receipt.validateForPrint();
-        JPanel paper = createPaper(receipt);
+        JPanel paper = english ? createPaperEnglish(receipt) : createPaper(receipt);
         PrinterJob job = PrinterJob.getPrinterJob(); job.setJobName("EasyMart 80mm Receipt");
         ReceiptPrintPlan plan = prepareReceiptPrintPlan(job, paper);
         job.setPrintable((graphics, format, page) -> printPaper(paper, plan, graphics, format, page), plan.validatedFormat());
@@ -706,7 +724,7 @@ public final class ReceiptDialog {
     private static double millimetresToPoints(double millimetres) { return millimetres * 72d / 25.4d; }
 
     /** Converts one saved-sale snapshot into the existing preview/thermal layout sections. */
-    private static String receiptText(ReceiptData receipt) {
+    private static String receiptText(ReceiptData receipt, boolean english) {
         StringBuilder text = new StringBuilder();
         centeredLine(text, "USHANTHA SUPER MART");
         centeredLine(text, "No. 236/2/A, Padukka Road, Handapangoda.");
@@ -727,7 +745,7 @@ public final class ReceiptDialog {
         text.append(RULE).append('\n'); amountLine(text, "GRAND TOTAL", receipt.grandTotal()); text.append(RULE).append('\n');
         appendPayments(text, receipt.payments());
         text.append("Items : ").append(quantity(receipt.totalQuantity())).append('\n').append(RULE).append('\n');
-        text.append(SAVING_TITLE).append('\n').append(amount(receipt.saving())).append('\n');
+        text.append(english ? ENGLISH_SAVING_TITLE : SAVING_TITLE).append('\n').append(amount(receipt.saving())).append('\n');
         if (receipt.hasLoyaltyDetails()) text.append("\n*** LOYALTY DETAILS ***\nCUSTOMER NAME : ").append(receipt.customerName())
                 .append('\n').append("CURRENT POINTS : ").append(receipt.loyaltyPoints()).append('\n');
         text.append('\n'); centeredLine(text, "Thank You. Please Come Again...");
@@ -803,12 +821,12 @@ public final class ReceiptDialog {
     private static void centeredLine(StringBuilder text, String value) { text.append("                ").append(value).append('\n'); }
 
     private record ReceiptParts(List<String> header, List<String> details, List<String> items, List<String> totals, List<String> grandTotal, List<String> payment, String savingAmount, List<String> afterSaving, String footer) {
-        private static ReceiptParts parse(String receipt) {
+        private static ReceiptParts parse(String receipt, String savingTitle) {
             List<String> lines = new ArrayList<>(Arrays.asList(receipt.replace("\r", "").split("\n", -1)));
             List<Integer> rules = new ArrayList<>();
             for (int index = 0; index < lines.size(); index++) if (RULE.equals(lines.get(index))) rules.add(index);
             if (rules.size() < 7) return new ReceiptParts(lines, List.of(), List.of(), List.of(), List.of(), List.of(), "", List.of(), "");
-            int saving = indexOfTrimmed(lines, SAVING_TITLE);
+            int saving = indexOfTrimmed(lines, savingTitle);
             String savingAmount = saving >= 0 && saving + 1 < lines.size() ? lines.get(saving + 1).trim() : "";
             int loyalty = indexOfPrefix(lines, "*** LOYALTY DETAILS", saving + 1);
             int footer = lastNonBlank(lines);

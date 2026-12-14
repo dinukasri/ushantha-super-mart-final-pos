@@ -64,6 +64,20 @@ class StockAdjustmentServiceTest {
     }
 
     @Test
+    void refusesToApplyAStockTargetWhenBatchQuantityChangedSinceTheFormWasLoaded() throws Exception {
+        List<Execution> executions = new ArrayList<>();
+        StockAdjustmentService service = new StockAdjustmentService(() -> recordingConnection(executions, 7, amount("10")));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, () ->
+                service.setStockTarget(recordingConnection(executions, 7, amount("10")), 7,
+                        amount("9"), amount("12"), amount("180"), amount("250"), amount("280"),
+                        LocalDate.of(2027, 1, 1), "Product edit", 19));
+
+        assertTrue(error.getMessage().contains("Stock changed since this product was loaded"));
+        assertTrue(executions.isEmpty(), "stale stock must be rejected before any batch, movement, or product write");
+    }
+
+    @Test
     void permitsRemovingAPositiveStockBatchWithoutAnyExpiryRestriction() {
         StockAdjustmentService.validateLockedBatch(new StockAdjustmentService.LockedBatch(7, amount("3")), 7, amount("3"));
     }

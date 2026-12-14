@@ -27,6 +27,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReceiptDialogPrintFormatTest {
+    @Test void javaFxReceiptUsesEnglishLabelsWithoutChangingTheSwingReceiptPath() {
+        ReceiptData receipt = receipt(money("100.00"), money("0.00"), money("100.00"),
+                List.of(item("100.00", "100.00", "100.00")));
+
+        List<String> english = textIn(ReceiptDialog.createPaperEnglish(receipt));
+        List<String> swing = textIn(ReceiptDialog.createPaper(receipt));
+
+        assertTrue(english.stream().anyMatch(text -> text.startsWith("Your Savings LKR")));
+        assertTrue(english.stream().anyMatch(text -> text.startsWith("Item")));
+        assertFalse(english.stream().anyMatch(text -> text.matches(".*\\p{IsSinhala}.*")));
+        assertTrue(swing.stream().anyMatch(text -> text.matches(".*\\p{IsSinhala}.*")),
+                "the original Swing receipt language must remain unchanged");
+    }
+
     @Test void preparesALargerCrispThermalLogo() throws Exception {
         var field = ReceiptDialog.class.getDeclaredField("THERMAL_LOGO");
         field.setAccessible(true);

@@ -1,15 +1,13 @@
 package com.mycompany.easymartpos.ui;
 
 import com.mycompany.easymartpos.Dialogs;
-import com.mycompany.easymartpos.LoginForm;
+import com.mycompany.easymartpos.fx.FxRouter;
 import com.mycompany.easymartpos.MySqlBackupService;
 import com.mycompany.easymartpos.service.Authorization;
-import com.mycompany.easymartpos.service.Session;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.Window;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
@@ -20,7 +18,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -108,8 +105,8 @@ public final class BackupRestoreFrame extends JFrame {
 
     private void finishSuccessfulRestore(MySqlBackupService.RestoreResult result) {
         Dialogs.success(this, "Restore Complete", "Database restored successfully.\n\nSafety backup:\n" + result.safetyBackup() + "\n\nThe POS will now sign out so restored users, products, sales and shifts are loaded safely. Sign in again (or restart the POS) before continuing.");
-        Session.clear(); for (Window window : Window.getWindows()) if (window != this) window.dispose(); dispose();
-        SwingUtilities.invokeLater(() -> { LoginForm login = new LoginForm(); login.setLocationRelativeTo(null); login.setVisible(true); });
+        dispose();
+        javafx.application.Platform.runLater(FxRouter::logout);
     }
 
     private void setBusy(boolean value, String message) {

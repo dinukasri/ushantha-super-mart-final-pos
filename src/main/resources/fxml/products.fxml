@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.easymartpos.fx.ProductManagementController" styleClass="app-shell">
+    <top>
+        <VBox spacing="12" styleClass="screen-header">
+            <padding><Insets top="18" right="22" bottom="14" left="22"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Button fx:id="dashboardButton" text="%nav.dashboard" onAction="#returnToDashboard" styleClass="secondary-button"/>
+                <Label fx:id="title" text="%products.title" styleClass="section-title"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <TextField fx:id="search" promptText="%products.search.prompt" onAction="#loadProducts" prefWidth="300"/>
+                <Button fx:id="searchButton" text="%products.search" onAction="#loadProducts" styleClass="primary-button"/>
+                <Button fx:id="newButton" text="%products.new" onAction="#clearForm" styleClass="secondary-button"/>
+                <Button fx:id="categoryButton" text="%products.newCategory" onAction="#addCategory" styleClass="secondary-button"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <VBox spacing="14">
+            <padding><Insets top="14" right="22" bottom="20" left="22"/></padding>
+            <VBox spacing="10" styleClass="form-card">
+                <Label fx:id="formTitle" text="%products.formTitle" styleClass="section-title"/>
+                <GridPane hgap="12" vgap="8">
+                    <Label fx:id="barcodeFieldLabel" text="%products.field.barcode" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                    <TextField fx:id="barcode" promptText="%products.field.barcode" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                    <Label fx:id="nameFieldLabel" text="%products.field.name" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+                    <TextField fx:id="name" promptText="%products.field.name" GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+                    <Label fx:id="categoryFieldLabel" text="%products.field.category" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                    <ComboBox fx:id="category" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                    <Label fx:id="costFieldLabel" text="%products.field.cost" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                    <TextField fx:id="cost" promptText="%products.field.cost" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
+                    <Label fx:id="sellingFieldLabel" text="%products.field.selling" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                    <TextField fx:id="price" promptText="%products.field.selling" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                    <Label fx:id="retailFieldLabel" text="%products.field.retail" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
+                    <TextField fx:id="retailPrice" promptText="%products.field.retail" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
+                    <Label fx:id="stockLabel" text="%products.openingStock" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                    <TextField fx:id="stock" text="0" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                    <Label fx:id="minimumFieldLabel" text="%products.field.minimum" GridPane.columnIndex="2" GridPane.rowIndex="3"/>
+                    <TextField fx:id="minimumStock" text="0" GridPane.columnIndex="3" GridPane.rowIndex="3"/>
+                    <Label fx:id="expiryFieldLabel" text="%products.field.expiry" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                    <DatePicker fx:id="expiry" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+                </GridPane>
+                <HBox spacing="8">
+                    <Button fx:id="saveButton" text="%products.save" onAction="#save" styleClass="primary-button"/>
+                    <Button fx:id="batchesButton" text="%products.viewBatches" onAction="#viewBatches" disable="true" styleClass="secondary-button"/>
+                    <Button fx:id="adjustmentButton" text="%products.stockAdjustment" onAction="#openStockAdjustment" styleClass="secondary-button"/>
+                    <Button fx:id="archiveButton" text="%products.archive" onAction="#archive" disable="true" styleClass="secondary-button"/>
+                    <Button fx:id="deleteButton" text="%products.delete" onAction="#deleteSelected" disable="true" styleClass="danger-button"/>
+                </HBox>
+            </VBox>
+            <TableView fx:id="table" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="barcodeColumn" text="%products.column.barcode" prefWidth="125"/>
+                    <TableColumn fx:id="nameColumn" text="%products.column.name" prefWidth="210"/>
+                    <TableColumn fx:id="categoryColumn" text="%products.column.category" prefWidth="125"/>
+                    <TableColumn fx:id="sellingColumn" text="%products.column.selling" prefWidth="115"/>
+                    <TableColumn fx:id="retailColumn" text="%products.column.retail" prefWidth="115"/>
+                    <TableColumn fx:id="stockColumn" text="%products.column.stock" prefWidth="100"/>
+                    <TableColumn fx:id="minimumColumn" text="%products.column.minimum" prefWidth="100"/>
+                    <TableColumn fx:id="expiryColumn" text="%products.column.expiry" prefWidth="120"/>
+                    <TableColumn fx:id="statusColumn" text="%products.column.status" prefWidth="110"/>
+                </columns>
+            </TableView>
+            <Label fx:id="message" text="%products.loading" styleClass="muted-text"/>
+        </VBox>
+    </center>
+</BorderPane>

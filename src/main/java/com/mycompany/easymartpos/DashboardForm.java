@@ -4,5 +4,5 @@ package com.mycompany.easymartpos;
 @Deprecated
 public class DashboardForm extends PosDashboard {
     public DashboardForm() { super(); }
-    public static void main(String[] args) { EasyMartPOS.main(args); }
+    public static void main(String[] args) { JavaFxPOSApplication.main(args); }
 }

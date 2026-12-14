@@ -5,6 +5,7 @@ import com.mycompany.easymartpos.model.Product;
 import com.mycompany.easymartpos.model.ProductBatchInventory;
 import com.mycompany.easymartpos.model.ProductInventory;
 import com.mycompany.easymartpos.model.ProductInput;
+import com.mycompany.easymartpos.service.StockAdjustmentService;
 import com.mycompany.easymartpos.util.SchemaSupport;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -19,8 +20,17 @@ import java.util.List;
 import java.util.Optional;
 
 public class ProductRepository {
+    @FunctionalInterface interface ConnectionProvider { Connection get() throws SQLException; }
     public static final List<String> DEFAULT_CATEGORIES = List.of("Snacks", "Stationery", "Beverage", "Medicine",
             "Personal Care", "Plastic Items", "Grocery", "Diary");
+    private final ConnectionProvider connections;
+
+    public ProductRepository() { this(DBConnection::getConnection); }
+
+    ProductRepository(ConnectionProvider connections) {
+        if (connections == null) throw new IllegalArgumentException("Connection provider is required.");
+        this.connections = connections;
+    }
 
     /** Idempotently adds the standard shop categories; category_name is UNIQUE so re-runs are harmless. */
     public void ensureDefaultCategories() throws SQLException {
@@ -127,7 +137,7 @@ public class ProductRepository {
 
     public int save(ProductInput product, int userId) throws SQLException {
         validate(product);
-        try (Connection connection = DBConnection.getConnection()) {
+        try (Connection connection = connections.get()) {
             if (product.retailPrice() != null && !SchemaSupport.hasColumn(connection, "products", "retail_price")) {
                 throw new IllegalStateException("Retail / MRP price requires the documented retail_price schema upgrade before it can be saved.");
             }
@@ -138,6 +148,31 @@ public class ProductRepository {
                     addOpeningBatch(connection, id, product);
                     addMovement(connection, id, "OPENING", product.openingStock(), "Initial stock", userId);
                 }
+                connection.commit();
+                return id;
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
+    public int saveWithStockTarget(ProductInput product, int userId, BigDecimal expectedBatchStock,
+            BigDecimal targetStock, String reason) throws SQLException {
+        validate(product);
+        if (product.id() == null) throw new IllegalArgumentException("Only an existing product can be updated with a stock target.");
+        try (Connection connection = connections.get()) {
+            if (product.retailPrice() != null && !SchemaSupport.hasColumn(connection, "products", "retail_price")) {
+                throw new IllegalStateException("Retail / MRP price requires the documented retail_price schema upgrade before it can be saved.");
+            }
+            connection.setAutoCommit(false);
+            try {
+                int id = update(connection, product);
+                new StockAdjustmentService().setStockTarget(connection, id, expectedBatchStock, targetStock,
+                        product.costPrice(), product.sellingPrice(), product.retailPrice(), product.expiryDate(),
+                        reason, userId);
                 connection.commit();
                 return id;
             } catch (SQLException | RuntimeException exception) {

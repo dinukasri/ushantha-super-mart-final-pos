@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.easymartpos.fx.CheckoutController" styleClass="app-shell">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="14" styleClass="screen-header">
+            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+            <VBox HBox.hgrow="ALWAYS" spacing="3">
+                <Label fx:id="title" text="%checkout.title" styleClass="page-title"/>
+                <Label fx:id="invoiceLabel" text="Invoice" styleClass="muted-text"/>
+            </VBox>
+            <Button fx:id="dashboardButton" text="%checkout.dashboard" onAction="#closeCheckout" styleClass="secondary-button"/>
+        </HBox>
+    </top>
+    <center>
+        <HBox spacing="16" styleClass="table-container">
+            <padding><Insets top="16" right="18" bottom="16" left="18"/></padding>
+            <VBox HBox.hgrow="ALWAYS" spacing="12">
+                <HBox spacing="8" styleClass="form-card">
+                    <VBox HBox.hgrow="ALWAYS" spacing="4">
+                        <Label fx:id="productLabel" text="%checkout.product"/>
+                        <ComboBox fx:id="productChoice" editable="true" promptText="%checkout.productSearch" onAction="#selectProduct"/>
+                    </VBox>
+                    <VBox prefWidth="112" spacing="4">
+                        <Label fx:id="quantityLabel" text="%checkout.quantity"/>
+                        <TextField fx:id="quantity" text="1" onAction="#applyQuantity"/>
+                    </VBox>
+                    <VBox alignment="BOTTOM_LEFT" spacing="4">
+                        <Label text=" "/>
+                        <Button fx:id="addButton" text="%checkout.add" onAction="#addSelectedProduct" styleClass="primary-button"/>
+                    </VBox>
+                </HBox>
+                <HBox spacing="8" styleClass="form-card">
+                    <VBox HBox.hgrow="ALWAYS" spacing="4">
+                        <Label fx:id="barcodeLabel" text="%checkout.barcode"/>
+                        <TextField fx:id="barcode" promptText="%checkout.barcodePrompt" onAction="#scanBarcode"/>
+                    </VBox>
+                    <VBox HBox.hgrow="ALWAYS" spacing="4">
+                        <Label fx:id="customerLabel" text="%checkout.customer"/>
+                        <TextField fx:id="customerSearch" promptText="%checkout.customerSearch" onAction="#resolveCustomer"/>
+                    </VBox>
+                    <VBox prefWidth="190" spacing="4">
+                        <Label fx:id="selectedCustomerLabel" text="%checkout.selectedCustomer"/>
+                        <ComboBox fx:id="customerChoice" maxWidth="Infinity" onAction="#selectCustomer"/>
+                    </VBox>
+                </HBox>
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label fx:id="cartTitle" text="%checkout.cart" styleClass="section-title"/>
+                    <Label fx:id="cartHint" text="%checkout.cartHint" styleClass="muted-text"/>
+                    <HBox HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="decreaseButton" text="−" onAction="#decreaseQuantity" styleClass="subtle-button"/>
+                    <Button fx:id="increaseButton" text="+" onAction="#increaseQuantity" styleClass="subtle-button"/>
+                    <Button fx:id="removeButton" text="%checkout.remove" onAction="#removeSelected" styleClass="danger-button"/>
+                </HBox>
+                <TableView fx:id="cartTable" VBox.vgrow="ALWAYS" styleClass="table-view">
+                    <columns>
+                        <TableColumn fx:id="nameColumn" text="%checkout.colProduct" prefWidth="230"/>
+                        <TableColumn fx:id="quantityColumn" text="%checkout.colQuantity" prefWidth="78"/>
+                        <TableColumn fx:id="priceColumn" text="%checkout.colPrice" prefWidth="100"/>
+                        <TableColumn fx:id="promotionColumn" text="%checkout.colPromotion" prefWidth="120"/>
+                        <TableColumn fx:id="totalColumn" text="%checkout.colTotal" prefWidth="120"/>
+                    </columns>
+                </TableView>
+                <HBox spacing="8" styleClass="form-card">
+                    <VBox HBox.hgrow="ALWAYS" spacing="4">
+                        <Label fx:id="discountLabel" text="%checkout.discount"/>
+                        <TextField fx:id="discount" promptText="%checkout.discountPrompt"/>
+                    </VBox>
+                    <VBox alignment="BOTTOM_LEFT" spacing="4">
+                        <Label text=" "/>
+                        <Button fx:id="applyDiscountButton" text="%checkout.applyDiscount" onAction="#applyDiscount" styleClass="secondary-button"/>
+                    </VBox>
+                    <VBox alignment="CENTER_RIGHT" spacing="5">
+                        <Label fx:id="subtotal" text="Subtotal: LKR 0.00"/>
+                        <Label fx:id="savings" text="Savings: LKR 0.00"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+            <VBox prefWidth="350" minWidth="320" spacing="12" styleClass="form-card">
+                <Label fx:id="paymentTitle" text="%checkout.payment" styleClass="section-title"/>
+                <GridPane hgap="6" vgap="6">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS"/><ColumnConstraints hgrow="ALWAYS"/>
+                    </columnConstraints>
+                    <Button fx:id="cashMode" text="%checkout.cash" onAction="#chooseCash" maxWidth="Infinity" styleClass="primary-button" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                    <Button fx:id="cardMode" text="%checkout.card" onAction="#chooseCard" maxWidth="Infinity" styleClass="secondary-button" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                    <Button fx:id="transferMode" text="%checkout.transfer" onAction="#chooseTransfer" maxWidth="Infinity" styleClass="secondary-button" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                    <Button fx:id="splitMode" text="%checkout.split" onAction="#chooseSplit" maxWidth="Infinity" styleClass="secondary-button" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                </GridPane>
+                <VBox fx:id="paymentDetails" spacing="8">
+                    <Label fx:id="paymentDetailsTitle" text="%checkout.cashTendered"/>
+                    <TextField fx:id="tendered" promptText="%checkout.cashTendered" onAction="#completeSale"/>
+                    <HBox spacing="4">
+                        <Button fx:id="exactButton" text="%checkout.exact" onAction="#tenderExact" styleClass="subtle-button"/>
+                        <Button text="500" onAction="#tender500" styleClass="subtle-button"/>
+                        <Button text="1000" onAction="#tender1000" styleClass="subtle-button"/>
+                        <Button text="2000" onAction="#tender2000" styleClass="subtle-button"/>
+                        <Button text="5000" onAction="#tender5000" styleClass="subtle-button"/>
+                    </HBox>
+                    <Label fx:id="change" text="Change: LKR 0.00" styleClass="section-title"/>
+                    <TextField fx:id="cardReference" promptText="%checkout.cardReference"/>
+                    <TextField fx:id="cardBank" promptText="%checkout.cardBank"/>
+                    <TextField fx:id="transferReference" promptText="%checkout.transferReference"/>
+                    <TextField fx:id="transferBank" promptText="%checkout.transferBank"/>
+                    <Label fx:id="splitHint" text="%checkout.splitHint" wrapText="true" styleClass="muted-text"/>
+                    <TextField fx:id="cashPart" promptText="%checkout.cashAmount"/>
+                    <TextField fx:id="cardPart" promptText="%checkout.cardAmount"/>
+                    <TextField fx:id="cardPartReference" promptText="%checkout.cardReference"/>
+                    <TextField fx:id="cardPartBank" promptText="%checkout.cardBank"/>
+                    <TextField fx:id="transferPart" promptText="%checkout.transferAmount"/>
+                    <TextField fx:id="transferPartReference" promptText="%checkout.transferReference"/>
+                    <TextField fx:id="transferPartBank" promptText="%checkout.transferBank"/>
+                </VBox>
+                <Separator/>
+                <HBox alignment="CENTER_LEFT">
+                    <Label fx:id="totalLabel" text="%checkout.grandTotal" styleClass="section-title"/>
+                    <Label fx:id="grandTotal" text="LKR 0.00" styleClass="page-title"/>
+                </HBox>
+                <VBox fx:id="loyaltySection" spacing="6" styleClass="form-card">
+                    <Label fx:id="pointsLabel" text="%checkout.points"/>
+                    <Label fx:id="pointsBalance" text="0"/>
+                    <TextField fx:id="redeemPoints" promptText="%checkout.redeemPoints"/>
+                    <Button fx:id="redeemButton" text="%checkout.redeem" onAction="#redeemPoints" styleClass="secondary-button"/>
+                    <Label fx:id="redemption" text=""/>
+                </VBox>
+                <HBox spacing="8">
+                    <Button fx:id="holdButton" text="%checkout.hold" onAction="#holdSale" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <Button fx:id="recallButton" text="%checkout.recall" onAction="#recallSale" styleClass="secondary-button" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                </HBox>
+                <Button fx:id="completeButton" text="%checkout.complete" onAction="#completeSale" maxWidth="Infinity" styleClass="primary-button"/>
+                <Label fx:id="status" wrapText="true" styleClass="status-message"/>
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>

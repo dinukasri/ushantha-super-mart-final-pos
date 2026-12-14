@@ -92,6 +92,7 @@ public final class StockAdjustmentService {
         try (Connection connection = connections.get()) {
             connection.setAutoCommit(false);
             try {
+                lockProduct(connection, request.productId());
                 try (PreparedStatement batch = connection.prepareStatement("INSERT INTO product_batches (product_id, purchase_id, purchase_item_id, source_type, cost_price, selling_price, retail_price, expiry_date, quantity_received, quantity_available, active) VALUES (?, NULL, NULL, 'ADJUSTMENT', ?, ?, ?, ?, ?, ?, 1)")) {
                     batch.setInt(1, request.productId()); batch.setBigDecimal(2, request.costPrice()); batch.setBigDecimal(3, request.sellingPrice());
                     if (request.retailPrice() == null) batch.setNull(4, Types.DECIMAL); else batch.setBigDecimal(4, request.retailPrice());
@@ -116,6 +117,7 @@ public final class StockAdjustmentService {
         try (Connection connection = connections.get()) {
             connection.setAutoCommit(false);
             try {
+                lockProduct(connection, request.productId());
                 LockedBatch locked = lockBatch(connection, request.batchId());
                 validateLockedBatch(locked, request.productId(), request.quantity());
                 try (PreparedStatement batch = connection.prepareStatement("UPDATE product_batches SET quantity_available=quantity_available-? WHERE batch_id=? AND product_id=? AND quantity_available>=?")) {
@@ -131,6 +133,118 @@ public final class StockAdjustmentService {
             } catch (SQLException | RuntimeException exception) {
                 connection.rollback(); throw exception;
             } finally { connection.setAutoCommit(true); }
+        }
+    }
+
+    /**
+     * Reconciles batch inventory to the target inside the caller's product-save transaction.
+     * The product row is locked before batches, matching checkout's lock order.
+     */
+    public void setStockTarget(Connection connection, int productId, BigDecimal expectedBatchStock,
+            BigDecimal targetStock, BigDecimal costPrice, BigDecimal sellingPrice, BigDecimal retailPrice,
+            LocalDate expiryDate, String reason, int userId) throws SQLException {
+        requireProduct(productId);
+        requireUser(userId);
+        requireNonNegative(expectedBatchStock, "Expected stock");
+        requireNonNegative(targetStock, "Target stock");
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("A stock adjustment reason is required.");
+        if (connection == null) throw new IllegalArgumentException("A database transaction is required.");
+
+        lockProduct(connection, productId);
+        List<LockedStockBatch> batches = lockPositiveBatches(connection, productId);
+        BigDecimal current = batches.stream().map(LockedStockBatch::available)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        validateExpectedStock(expectedBatchStock, current);
+        BigDecimal difference = targetStock.subtract(current);
+        if (difference.signum() > 0) {
+            requirePositive(costPrice, "Cost price");
+            requirePositive(sellingPrice, "Our selling price");
+            insertAdjustmentBatch(connection, productId, difference, costPrice, sellingPrice, retailPrice, expiryDate);
+            insertMovement(connection, productId, ADJUSTMENT_IN, difference, reason, userId);
+            try (PreparedStatement product = connection.prepareStatement(
+                    "UPDATE products SET stock_quantity=stock_quantity+? WHERE product_id=?")) {
+                product.setBigDecimal(1, difference);
+                product.setInt(2, productId);
+                requireOne(product.executeUpdate(), "Product stock could not be updated.");
+            }
+        } else if (difference.signum() < 0) {
+            BigDecimal remaining = difference.negate();
+            for (LockedStockBatch batch : batches) {
+                if (remaining.signum() <= 0) break;
+                BigDecimal removed = remaining.min(batch.available());
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE product_batches SET quantity_available=quantity_available-? "
+                                + "WHERE batch_id=? AND product_id=? AND quantity_available>=?")) {
+                    update.setBigDecimal(1, removed);
+                    update.setInt(2, batch.id());
+                    update.setInt(3, productId);
+                    update.setBigDecimal(4, removed);
+                    requireOne(update.executeUpdate(), "Stock changed while saving. Refresh the product and try again.");
+                }
+                insertMovement(connection, productId, ADJUSTMENT_OUT, removed.negate(), reason, userId);
+                remaining = remaining.subtract(removed);
+            }
+            if (remaining.signum() > 0) {
+                throw new IllegalStateException("Stock changed while saving. Refresh the product and try again.");
+            }
+            try (PreparedStatement product = connection.prepareStatement(
+                    "UPDATE products SET stock_quantity=stock_quantity-? WHERE product_id=? AND stock_quantity>=?")) {
+                BigDecimal removed = difference.negate();
+                product.setBigDecimal(1, removed);
+                product.setInt(2, productId);
+                product.setBigDecimal(3, removed);
+                requireOne(product.executeUpdate(), "Product stock could not be reduced safely.");
+            }
+        }
+    }
+
+    static void validateExpectedStock(BigDecimal expected, BigDecimal actual) {
+        if (expected == null || actual == null || expected.compareTo(actual) != 0) {
+            throw new IllegalStateException("Stock changed since this product was loaded. Refresh the product and try again.");
+        }
+    }
+
+    private static void requireNonNegative(BigDecimal value, String name) {
+        if (value == null || value.signum() < 0) throw new IllegalArgumentException(name + " cannot be negative.");
+    }
+
+    private static void lockProduct(Connection connection, int productId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT product_id FROM products WHERE product_id=? FOR UPDATE")) {
+            statement.setInt(1, productId);
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) throw new IllegalArgumentException("Product not found.");
+            }
+        }
+    }
+
+    private List<LockedStockBatch> lockPositiveBatches(Connection connection, int productId) throws SQLException {
+        String sql = "SELECT batch_id, quantity_available FROM product_batches WHERE product_id=? AND quantity_available>0 "
+                + "ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, created_at, batch_id FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, productId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<LockedStockBatch> batches = new ArrayList<>();
+                while (rows.next()) batches.add(new LockedStockBatch(rows.getInt("batch_id"), rows.getBigDecimal("quantity_available")));
+                return batches;
+            }
+        }
+    }
+
+    private void insertAdjustmentBatch(Connection connection, int productId, BigDecimal quantity,
+            BigDecimal costPrice, BigDecimal sellingPrice, BigDecimal retailPrice, LocalDate expiryDate) throws SQLException {
+        String sql = "INSERT INTO product_batches (product_id, purchase_id, purchase_item_id, source_type, cost_price, "
+                + "selling_price, retail_price, expiry_date, quantity_received, quantity_available, active) "
+                + "VALUES (?, NULL, NULL, 'ADJUSTMENT', ?, ?, ?, ?, ?, ?, 1)";
+        try (PreparedStatement batch = connection.prepareStatement(sql)) {
+            batch.setInt(1, productId);
+            batch.setBigDecimal(2, costPrice);
+            batch.setBigDecimal(3, sellingPrice);
+            if (retailPrice == null) batch.setNull(4, Types.DECIMAL); else batch.setBigDecimal(4, retailPrice);
+            if (expiryDate == null) batch.setNull(5, Types.DATE); else batch.setDate(5, Date.valueOf(expiryDate));
+            batch.setBigDecimal(6, quantity);
+            batch.setBigDecimal(7, quantity);
+            requireOne(batch.executeUpdate(), "Adjustment batch could not be created.");
         }
     }
 
@@ -179,4 +293,5 @@ public final class StockAdjustmentService {
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     record LockedBatch(int productId, BigDecimal available) { }
+    private record LockedStockBatch(int id, BigDecimal available) { }
 }

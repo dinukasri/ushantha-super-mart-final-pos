@@ -27,6 +27,21 @@ import java.util.UUID;
 
 public class SalesService {
     static final String BATCH_PLAN_INVALID_MESSAGE = "Batch stock plan is no longer valid. Please re-add the item.";
+    static final int MAX_SALES_PAGE_SIZE = 200;
+    @FunctionalInterface interface ConnectionProvider { Connection get() throws SQLException; }
+    public record SalesPage(List<SaleHistoryRow> rows, boolean hasMore) {
+        public SalesPage { rows = List.copyOf(rows); }
+    }
+
+    private final ConnectionProvider connections;
+
+    public SalesService() { this(DBConnection::getConnection); }
+
+    SalesService(ConnectionProvider connections) {
+        if (connections == null) throw new IllegalArgumentException("Connection provider is required.");
+        this.connections = connections;
+    }
+
     public String nextInvoiceNumber() {
     String sql = "SELECT MAX(sale_id) AS last_id FROM sales";
 
@@ -119,6 +134,18 @@ public class SalesService {
     }
 
     public List<SaleHistoryRow> searchSales(String text) throws SQLException {
+        return new ArrayList<>(querySales(text, null, 0).rows());
+    }
+
+    public SalesPage searchSalesPage(String text, int offset, int pageSize) throws SQLException {
+        if (offset < 0) throw new IllegalArgumentException("Sales page offset cannot be negative.");
+        if (pageSize < 1 || pageSize > MAX_SALES_PAGE_SIZE) {
+            throw new IllegalArgumentException("Sales page size must be between 1 and " + MAX_SALES_PAGE_SIZE + ".");
+        }
+        return querySales(text, pageSize, offset);
+    }
+
+    private SalesPage querySales(String text, Integer pageSize, int offset) throws SQLException {
         String term = "%" + (text == null ? "" : text.trim()) + "%";
         boolean cashier = "CASHIER".equals(Session.currentRole());
         String sql = "SELECT s.sale_id, s.invoice_number, COALESCE(c.customer_name, 'Walk-in Customer') customer_name, "
@@ -127,16 +154,25 @@ public class SalesService {
                 + "LEFT JOIN (SELECT sale_id, CASE WHEN COUNT(DISTINCT payment_method)>=2 THEN 'SPLIT' ELSE MAX(payment_method) END payment_method "
                 + "FROM sale_payments WHERE payment_status='COMPLETED' GROUP BY sale_id) p ON p.sale_id=s.sale_id "
                 + "WHERE (s.invoice_number LIKE ? OR COALESCE(c.customer_name, '') LIKE ?) "
-                + (cashier ? "AND s.user_id=? " : "") + "ORDER BY s.sale_date DESC";
-        try (Connection connection = DBConnection.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+                + (cashier ? "AND s.user_id=? " : "") + "ORDER BY s.sale_date DESC, s.sale_id DESC"
+                + (pageSize == null ? "" : " LIMIT ? OFFSET ?");
+        try (Connection connection = connections.get(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, term); statement.setString(2, term);
-            if (cashier) statement.setInt(3, Session.currentUserId());
+            int parameter = 3;
+            if (cashier) statement.setInt(parameter++, Session.currentUserId());
+            if (pageSize != null) {
+                statement.setInt(parameter++, pageSize + 1);
+                statement.setInt(parameter, offset);
+            }
             try (ResultSet results = statement.executeQuery()) {
                 List<SaleHistoryRow> rows = new ArrayList<>();
                 while (results.next()) rows.add(new SaleHistoryRow(results.getInt("sale_id"), results.getString("invoice_number"),
                         results.getString("customer_name"), results.getTimestamp("sale_date").toLocalDateTime(),
                         results.getBigDecimal("total_amount"), results.getString("payment_method"), results.getString("sale_status")));
-                return rows;
+                if (pageSize == null) return new SalesPage(rows, false);
+                boolean hasMore = rows.size() > pageSize;
+                if (hasMore) rows.remove(rows.size() - 1);
+                return new SalesPage(rows, hasMore);
             }
         }
     }

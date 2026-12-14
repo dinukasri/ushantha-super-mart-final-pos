@@ -19,22 +19,7 @@ import javax.swing.SwingUtilities;
 public class EasyMartPOS {
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            javax.swing.UIManager.put("swing.boldMetal", Boolean.FALSE);
-            UITheme.install();
-            AppIcon.installOnAllWindows();
-            if (!EmbeddedDatabase.isAvailable()) {
-                showLogin();
-                return;
-            }
-            if (!EmbeddedDatabase.acquireSingleInstance()) {
-                JOptionPane.showMessageDialog(null, "Ushantha Super Mart POS is already running on this computer.",
-                        "Already running", JOptionPane.INFORMATION_MESSAGE);
-                System.exit(0);
-                return;
-            }
-            startWithEmbeddedDatabase();
-        });
+        JavaFxPOSApplication.main(args);
     }
 
     private static void startWithEmbeddedDatabase() {

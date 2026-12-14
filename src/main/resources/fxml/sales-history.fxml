@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.easymartpos.fx.SalesHistoryController" styleClass="app-shell">
+    <top>
+        <VBox spacing="12" styleClass="screen-header">
+            <padding><Insets top="20" right="24" bottom="16" left="24"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Button fx:id="dashboardButton" text="%nav.dashboard" onAction="#returnToDashboard" styleClass="secondary-button"/>
+                <Label fx:id="title" text="%salesHistory.title" styleClass="section-title"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <TextField fx:id="search" promptText="%salesHistory.search.prompt" onAction="#search" prefWidth="300"/>
+                <Button fx:id="searchButton" text="%salesHistory.search" onAction="#search" styleClass="primary-button"/>
+                <Button fx:id="receiptButton" text="%salesHistory.receipt" onAction="#previewReceipt" styleClass="secondary-button"/>
+                <Button fx:id="voidButton" text="%salesHistory.void" onAction="#voidSelectedSale" styleClass="danger-button"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <VBox spacing="10" styleClass="table-container">
+            <padding><Insets top="12" right="24" bottom="20" left="24"/></padding>
+            <TableView fx:id="table" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="idColumn" text="%salesHistory.column.id" prefWidth="80"/>
+                    <TableColumn fx:id="invoiceColumn" text="%salesHistory.column.invoice" prefWidth="140"/>
+                    <TableColumn fx:id="customerColumn" text="%salesHistory.column.customer" prefWidth="220"/>
+                    <TableColumn fx:id="dateColumn" text="%salesHistory.column.date" prefWidth="170"/>
+                    <TableColumn fx:id="totalColumn" text="%salesHistory.column.total" prefWidth="140"/>
+                    <TableColumn fx:id="paymentColumn" text="%salesHistory.column.payment" prefWidth="130"/>
+                    <TableColumn fx:id="statusColumn" text="%salesHistory.column.status" prefWidth="110"/>
+                </columns>
+            </TableView>
+            <Label fx:id="status" text="%salesHistory.loading" styleClass="muted-text"/>
+            <HBox alignment="CENTER_RIGHT" spacing="8">
+                <Button fx:id="previousPageButton" text="%salesHistory.previous" onAction="#previousPage" styleClass="secondary-button" disable="true"/>
+                <Button fx:id="nextPageButton" text="%salesHistory.next" onAction="#nextPage" styleClass="secondary-button" disable="true"/>
+            </HBox>
+        </VBox>
+    </center>
+</BorderPane>

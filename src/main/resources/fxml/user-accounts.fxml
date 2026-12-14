@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.mycompany.easymartpos.fx.UserAccountsController" styleClass="app-shell">
+    <top>
+        <VBox spacing="12" styleClass="screen-header">
+            <padding><Insets top="20" right="24" bottom="16" left="24"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Button text="%nav.dashboard" onAction="#returnToDashboard" styleClass="secondary-button"/>
+                <Label text="%account.userAccounts" styleClass="section-title"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Button text="%account.addUser" onAction="#addUser" styleClass="primary-button"/>
+                <Button fx:id="resetPasswordButton" text="%account.resetPassword" onAction="#resetPassword"
+                        styleClass="secondary-button" disable="true"/>
+                <Button fx:id="toggleUserButton" text="%account.disable" onAction="#toggleUser"
+                        styleClass="secondary-button" disable="true"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <VBox spacing="10" styleClass="table-container">
+            <padding><Insets top="12" right="24" bottom="20" left="24"/></padding>
+            <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="usernameColumn" text="%account.username" prefWidth="360"/>
+                    <TableColumn fx:id="roleColumn" text="%account.role" prefWidth="220"/>
+                    <TableColumn fx:id="activeColumn" text="%account.status" prefWidth="180"/>
+                </columns>
+            </TableView>
+            <Label fx:id="status" text="%account.loading" styleClass="muted-text"/>
+        </VBox>
+    </center>
+</BorderPane>

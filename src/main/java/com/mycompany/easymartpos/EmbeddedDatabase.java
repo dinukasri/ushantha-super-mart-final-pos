@@ -76,11 +76,19 @@ final class EmbeddedDatabase {
         Path settings = root.resolve("db.properties");
         Files.createDirectories(root);
 
-        if (!Files.isDirectory(data.resolve("mysql")) || !Files.isRegularFile(settings)) {
+        if (isFreshInstallation(data, settings)) {
             progress.accept("Preparing the database for first use...");
             initialise(home, root, data, settings);
         }
-        String password = readPassword(settings);
+        String password;
+        try {
+            password = readPassword(settings);
+        } catch (IOException exception) {
+            throw new IllegalStateException(recoveryRequired(data, settings).getMessage(), exception);
+        }
+        if (password == null || password.isBlank()) {
+            throw recoveryRequired(data, settings);
+        }
         String rootUrl = "jdbc:mysql://127.0.0.1:" + PORT + "/?sslMode=DISABLED&allowPublicKeyRetrieval=true";
 
         if (!canConnect(rootUrl, password)) {
@@ -94,23 +102,52 @@ final class EmbeddedDatabase {
                 "jdbc:mysql://127.0.0.1:" + PORT + "/" + DATABASE + "?sslMode=DISABLED&allowPublicKeyRetrieval=true", "root", password);
     }
 
+    static boolean isFreshInstallation(Path data, Path settings) throws IOException {
+        boolean dataExists = Files.exists(data);
+        boolean settingsExist = Files.exists(settings);
+        if (!dataExists && !settingsExist) return true;
+        if (dataExists && Files.isDirectory(data.resolve("mysql")) && Files.isRegularFile(settings)) return false;
+        throw recoveryRequired(data, settings);
+    }
+
+    private static IllegalStateException recoveryRequired(Path data, Path settings) {
+        return new IllegalStateException("The local database files are incomplete or inconsistent. "
+                + "No database files were changed. Do not delete or recreate them. "
+                + "Restore the missing database folder or db.properties file from a verified backup, "
+                + "or contact support before attempting recovery. Database data: " + data
+                + "; settings: " + settings);
+    }
+
     private static void initialise(Path home, Path root, Path data, Path settings) throws Exception {
-        deleteRecursively(data);
-        Files.deleteIfExists(settings);
+        if (Files.exists(data) || Files.exists(settings)) {
+            throw recoveryRequired(data, settings);
+        }
         String password = randomPassword();
         Files.createDirectories(root);
         List<String> command = List.of(home.resolve("bin").resolve("mariadb-install-db.exe").toString(),
                 "--datadir=" + data, "--password=" + password);
-        Process process = new ProcessBuilder(command).redirectErrorStream(true)
-                .redirectOutput(root.resolve("install.log").toFile()).start();
+        Process process;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(root.resolve("install.log").toFile()).start();
+        } catch (IOException exception) {
+            throw new IllegalStateException("The database installer could not be started. No existing files were deleted. "
+                    + "Preserve any database files and contact support before retrying.", exception);
+        }
         if (!process.waitFor(3, TimeUnit.MINUTES) || process.exitValue() != 0) {
             process.destroyForcibly();
-            deleteRecursively(data);
-            throw new IllegalStateException("The database could not be created. See " + root.resolve("install.log"));
+            throw new IllegalStateException("The database could not be initialized. No files were deleted. "
+                    + "Preserve the partial files and contact support before retrying. See " + root.resolve("install.log"));
         }
         Properties properties = new Properties();
         properties.setProperty("password", password);
-        try (var out = Files.newOutputStream(settings)) { properties.store(out, "EasyMart POS local database"); }
+        try (var out = Files.newOutputStream(settings, java.nio.file.StandardOpenOption.CREATE_NEW,
+                java.nio.file.StandardOpenOption.WRITE)) {
+            properties.store(out, "EasyMart POS local database");
+        } catch (IOException exception) {
+            throw new IllegalStateException("The database was initialized but its settings could not be saved. "
+                    + "No database files were deleted. Preserve the database directory and contact support before retrying.", exception);
+        }
     }
 
     private static void launchServer(Path home, Path data, Path root) throws IOException {
@@ -283,10 +320,4 @@ final class EmbeddedDatabase {
         return value.toString();
     }
 
-    private static void deleteRecursively(Path path) throws IOException {
-        if (!Files.exists(path)) return;
-        try (var walk = Files.walk(path)) {
-            for (Path entry : (Iterable<Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) Files.deleteIfExists(entry);
-        }
-    }
 }
